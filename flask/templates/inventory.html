@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}Gestión de Inventario{% endblock %}
+
+{% block content %}
+<div>
+    <div class="mb-8 flex justify-between items-start">
+        <div>
+            <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Inventario de Productos</h1>
+            <p class="text-sm text-gray-500 mt-1">
+                Total en catálogo: <span class="font-semibold text-gray-700">{{ products|length }}</span>
+                <span class="mx-2 text-gray-300">|</span>
+                Mostrando <span id="inv-visible-count" class="font-semibold text-brand">{{ products|length }}</span> con el filtro actual
+            </p>
+        </div>
+        <button onclick="document.getElementById('modal-create').style.display='flex'"
+            class="bg-brand text-white px-4 py-2 rounded-md font-medium text-sm hover:bg-brand-dark transition-colors shadow-sm flex items-center border border-transparent">
+            <span class="mr-2 text-lg">+</span> Agregar Artículo
+        </button>
+    </div>
+
+    {% if products %}
+    <div class="mb-4 bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+        <h2 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Filtros</h2>
+        <div class="flex flex-col lg:flex-row gap-3 lg:items-end">
+            <div class="flex-1 min-w-0">
+                <label for="inv-search" class="block text-xs font-bold text-gray-700 mb-1">Buscar</label>
+                <input type="search" id="inv-search" placeholder="SKU, nombre, marca, descripción…"
+                    class="w-full border-gray-300 rounded-lg text-sm p-2.5 border focus:ring-brand focus:border-brand">
+            </div>
+            <div class="w-full sm:w-48">
+                <label for="inv-categoria" class="block text-xs font-bold text-gray-700 mb-1">Categoría</label>
+                <select id="inv-categoria" class="w-full border-gray-300 rounded-lg text-sm p-2.5 border bg-white focus:ring-brand focus:border-brand">
+                    <option value="">Todas</option>
+                    {% for c in categorias %}
+                    <option value="{{ c }}">{{ c }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="w-full sm:w-48">
+                <label for="inv-stock" class="block text-xs font-bold text-gray-700 mb-1">Stock</label>
+                <select id="inv-stock" class="w-full border-gray-300 rounded-lg text-sm p-2.5 border bg-white focus:ring-brand focus:border-brand">
+                    <option value="all">Cualquiera</option>
+                    <option value="low">Bajo (≤ 10)</option>
+                    <option value="ok">Suficiente (&gt; 10)</option>
+                </select>
+            </div>
+            <button type="button" id="inv-clear-filters" class="w-full sm:w-auto px-4 py-2.5 rounded-lg border border-gray-300 text-sm font-bold text-gray-700 hover:bg-gray-50">
+                Limpiar
+            </button>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="bg-white shadow-sm rounded-xl border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-brand">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-white uppercase">Imagen</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-white uppercase">SKU</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-white uppercase">Nombre</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-white uppercase">Categoría</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-white uppercase">Marca</th>
+                        <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase">Precio</th>
+                        <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase">Stock</th>
+                        <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    {% for item in products %}
+                    {% set inv_blob = ((item.sku|string) ~ ' ' ~ (item.nombre|string) ~ ' ' ~ (item.descripcion or '') ~ ' ' ~ (item.marca or '') ~ ' ' ~ (item.categoria or '') ~ ' ' ~ (item.id|string))|lower|replace('"', ' ')|replace("'", ' ') %}
+                    <tr class="inventory-row hover:bg-gray-50 transition-colors"
+                        data-search="{{ inv_blob|e }}"
+                        data-categoria="{{ (item.categoria or '')|e }}"
+                        data-stock="{{ item.stock|int }}">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            {% if item.imagen_url %}
+                            <img src="{{ item.imagen_url }}" alt="" class="h-11 w-11 rounded-lg object-cover border border-gray-200 bg-gray-100">
+                            {% else %}
+                            <span class="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-gray-100 text-gray-400 text-xs">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600">{{ item.sku }}</td>
+                        <td class="px-6 py-4">
+                            <div class="text-sm font-bold text-gray-900 whitespace-normal break-all">{{ item.nombre }}</div>
+                            <div class="text-xs text-gray-500 truncate max-w-xs">{{ item.descripcion }}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-3 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-600">{{ item.categoria }}</span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ item.marca }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-center text-gray-900">${{ "%.2f"|format(item.precio) }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-center">
+                            <span class="{{ 'text-brand font-bold' if item.stock <= 10 else 'text-green-600 font-bold' }}">{{ item.stock }}</span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-center text-sm font-medium space-x-2">
+                            <button onclick='openEdit({{ item|tojson }})'
+                                class="text-blue-500 hover:text-blue-700 p-1">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                            </button>
+                            <form method="POST" action="/inventory/delete/{{ item.id }}" class="delete-form inline">
+                                <button type="button"
+                                    class="text-brand hover:text-brand-dark p-1"
+                                    onclick="openDelete(this)"
+                                    data-product-name="{{ (item.nombre or ('Producto #' ~ item.id))|e }}">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="px-6 py-12 text-center text-gray-400">
+                            No hay productos registrados. Agrega el primero.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% if products %}
+                    <tr id="inv-no-match" class="hidden">
+                        <td colspan="8" class="px-6 py-10 text-center text-gray-500 text-sm">
+                            Ningún producto coincide con los filtros. Prueba otra búsqueda o pulsa <strong>Limpiar</strong>.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Confirmar Eliminación -->
+<div id="modal-delete" class="fixed z-50 inset-0 bg-gray-900 bg-opacity-60 items-center justify-center p-4" style="display:none">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md border-t-4 border-brand">
+        <div class="px-6 py-5">
+            <div class="flex items-start gap-4">
+                <div class="flex-shrink-0 h-10 w-10 rounded-full bg-red-50 text-red-700 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h3 class="text-lg font-extrabold text-gray-900">Eliminar producto</h3>
+                    <p class="mt-1 text-sm text-gray-600">
+                        ¿Seguro que deseas eliminar <span id="delete-product-name" class="font-bold text-gray-900 break-all"></span>?
+                    </p>
+                    <p class="mt-1 text-xs text-gray-500">Esta acción desactiva el producto del catálogo.</p>
+                </div>
+            </div>
+        </div>
+        <div class="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t border-gray-200">
+            <button type="button" onclick="closeDelete()"
+                class="px-5 py-2 rounded-lg border border-gray-300 text-sm font-bold text-gray-700 hover:bg-gray-100">
+                Cancelar
+            </button>
+            <button type="button" onclick="confirmDelete()"
+                class="px-5 py-2 rounded-lg bg-brand text-white text-sm font-extrabold hover:bg-brand-dark">
+                Eliminar
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Crear -->
+<div id="modal-create" class="fixed z-50 inset-0 bg-gray-500 bg-opacity-75 items-center justify-center" style="display:none">
+    <div class="bg-white rounded-xl shadow-xl sm:max-w-2xl w-full p-8 relative">
+        <h3 class="text-xl font-bold text-gray-900 mb-6">Nuevo Artículo</h3>
+        <form method="POST" action="/inventory/create" enctype="multipart/form-data">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">SKU *</label><input type="text" name="sku" required maxlength="50" class="w-full border-gray-300 rounded-lg text-sm p-2 border"></div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Nombre *</label><input type="text" name="nombre" required maxlength="150" class="w-full border-gray-300 rounded-lg text-sm p-2 border"></div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Categoría *</label><select name="categoria" required class="w-full border-gray-300 rounded-lg text-sm p-2 border bg-white focus:ring-brand focus:border-brand"><option value="">Selecciona una categoría...</option>{% for c in categorias %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Marca</label><select name="marca" class="w-full border-gray-300 rounded-lg text-sm p-2 border bg-white focus:ring-brand focus:border-brand"><option value="">Selecciona una marca...</option>{% for m in marcas %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Precio ($) *</label><input type="number" name="precio" step="0.01" min="0" required class="w-full border-gray-300 rounded-lg text-sm p-2 border"></div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Stock *</label><input type="number" name="stock" required min="0" step="1" class="w-full border-gray-300 rounded-lg text-sm p-2 border"></div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Stock Mínimo</label><input type="number" name="stock_minimo" value="5" min="0" step="1" class="w-full border-gray-300 rounded-lg text-sm p-2 border"></div>
+                <div class="col-span-2"><label class="block text-xs font-bold text-gray-700 mb-1">Descripción</label><textarea name="descripcion" rows="2" maxlength="2000" class="w-full border-gray-300 rounded-lg text-sm p-2 border"></textarea></div>
+                <div class="col-span-2">
+                    <label class="block text-xs font-bold text-gray-700 mb-1">O subir imagen (JPG, PNG, WebP, GIF — máx. 5 MB)</label>
+                    <input type="file" name="imagen_archivo" accept="image/jpeg,image/png,image/webp,image/gif" class="w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-gray-100 file:text-gray-700">
+                    <p class="text-[10px] text-gray-400 mt-1">Máximo 5 MB. Formatos: JPG, PNG, WebP, GIF.</p>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button type="button" onclick="document.getElementById('modal-create').style.display='none'" class="px-6 py-2 border border-gray-300 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50">Cancelar</button>
+                <button type="submit" class="px-6 py-2 bg-brand text-white rounded-lg text-sm font-bold hover:bg-brand-dark">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Editar -->
+<div id="modal-edit" class="fixed z-50 inset-0 bg-gray-500 bg-opacity-75 items-center justify-center" style="display:none">
+    <div class="bg-white rounded-xl shadow-xl sm:max-w-2xl w-full p-8 relative">
+        <h3 class="text-xl font-bold text-gray-900 mb-6">Editar Artículo</h3>
+        <form method="POST" id="form-edit" enctype="multipart/form-data">
+            <input type="hidden" name="product_id" id="edit-id">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Nombre *</label><input type="text" name="nombre" id="edit-nombre" required maxlength="150" class="w-full border-gray-300 rounded-lg text-sm p-2 border"></div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Categoría *</label><select name="categoria" id="edit-categoria" required class="w-full border-gray-300 rounded-lg text-sm p-2 border bg-white focus:ring-brand focus:border-brand"><option value="">Selecciona una categoría...</option>{% for c in categorias %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Marca</label><select name="marca" id="edit-marca" class="w-full border-gray-300 rounded-lg text-sm p-2 border bg-white focus:ring-brand focus:border-brand"><option value="">Selecciona una marca...</option>{% for m in marcas %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Precio ($)</label><input type="number" name="precio" id="edit-precio" step="0.01" min="0" required class="w-full border-gray-300 rounded-lg text-sm p-2 border"></div>
+                <div><label class="block text-xs font-bold text-gray-700 mb-1">Stock</label><input type="number" name="stock" id="edit-stock" min="0" step="1" required class="w-full border-gray-300 rounded-lg text-sm p-2 border"></div>
+                <div class="col-span-2"><label class="block text-xs font-bold text-gray-700 mb-1">Descripción</label><textarea name="descripcion" id="edit-descripcion" rows="2" maxlength="2000" class="w-full border-gray-300 rounded-lg text-sm p-2 border"></textarea></div>
+                <div class="col-span-2">
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Nueva imagen (opcional, reemplaza URL)</label>
+                    <input type="file" name="imagen_archivo" accept="image/jpeg,image/png,image/webp,image/gif" class="w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-gray-100 file:text-gray-700">
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button type="button" onclick="document.getElementById('modal-edit').style.display='none'" class="px-6 py-2 border border-gray-300 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50">Cancelar</button>
+                <button type="submit" class="px-6 py-2 bg-brand text-white rounded-lg text-sm font-bold hover:bg-brand-dark">Actualizar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+(function () {
+    var rows = document.querySelectorAll('tr.inventory-row');
+    var searchEl = document.getElementById('inv-search');
+    var catEl = document.getElementById('inv-categoria');
+    var stockEl = document.getElementById('inv-stock');
+    var clearBtn = document.getElementById('inv-clear-filters');
+    var countEl = document.getElementById('inv-visible-count');
+    var noMatchEl = document.getElementById('inv-no-match');
+
+    function applyInventoryFilters() {
+        if (!searchEl || !rows.length) return;
+        var q = (searchEl.value || '').toLowerCase().trim();
+        var cat = catEl ? catEl.value : '';
+        var st = stockEl ? stockEl.value : 'all';
+        var visible = 0;
+        rows.forEach(function (tr) {
+            var blob = (tr.getAttribute('data-search') || '').toLowerCase();
+            var okQ = !q || blob.indexOf(q) !== -1;
+            var rowCat = tr.getAttribute('data-categoria') || '';
+            var okC = !cat || rowCat === cat;
+            var stock = parseInt(tr.getAttribute('data-stock') || '0', 10);
+            var okS = st === 'all' || (st === 'low' && stock <= 10) || (st === 'ok' && stock > 10);
+            var show = okQ && okC && okS;
+            tr.style.display = show ? '' : 'none';
+            if (show) visible += 1;
+        });
+        if (countEl) countEl.textContent = String(visible);
+        if (noMatchEl) {
+            if (visible === 0) noMatchEl.classList.remove('hidden');
+            else noMatchEl.classList.add('hidden');
+        }
+    }
+
+    if (searchEl) searchEl.addEventListener('input', applyInventoryFilters);
+    if (catEl) catEl.addEventListener('change', applyInventoryFilters);
+    if (stockEl) stockEl.addEventListener('change', applyInventoryFilters);
+    if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+            if (searchEl) searchEl.value = '';
+            if (catEl) catEl.value = '';
+            if (stockEl) stockEl.value = 'all';
+            applyInventoryFilters();
+            if (searchEl) searchEl.focus();
+        });
+    }
+    applyInventoryFilters();
+})();
+
+function openEdit(item) {
+    document.getElementById('edit-id').value = item.id;
+    document.getElementById('edit-nombre').value = item.nombre;
+    document.getElementById('edit-categoria').value = item.categoria || '';
+    document.getElementById('edit-marca').value = item.marca || '';
+    document.getElementById('edit-precio').value = item.precio;
+    document.getElementById('edit-stock').value = item.stock;
+    document.getElementById('edit-descripcion').value = item.descripcion || '';
+    document.getElementById('form-edit').action = '/inventory/update/' + item.id;
+    document.getElementById('modal-edit').style.display = 'flex';
+}
+
+var _deleteForm = null;
+function openDelete(btn) {
+    try {
+        _deleteForm = btn && btn.closest ? btn.closest('form') : null;
+        var name = (btn && btn.getAttribute) ? (btn.getAttribute('data-product-name') || 'este producto') : 'este producto';
+        var nameEl = document.getElementById('delete-product-name');
+        if (nameEl) nameEl.textContent = name;
+        var modal = document.getElementById('modal-delete');
+        if (modal) modal.style.display = 'flex';
+    } catch (e) {
+        // Fallback a submit directo si algo falla
+        if (_deleteForm) _deleteForm.submit();
+    }
+}
+
+function closeDelete() {
+    _deleteForm = null;
+    var modal = document.getElementById('modal-delete');
+    if (modal) modal.style.display = 'none';
+}
+
+function confirmDelete() {
+    if (_deleteForm) _deleteForm.submit();
+    closeDelete();
+}
+</script>
+{% endblock %}
